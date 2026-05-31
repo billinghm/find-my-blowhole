@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Find My Blowhole — Base Station</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Fonts: Outfit (UI), DM Mono (data) — matching processing subsystem aesthetic -->
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════ HEADER ═══════════════════════ -->
+<header class="site-header">
+  <div class="header-brand">
+    <img class="brand-icon" src="/static/favicon.svg" alt="Find My Blowhole" />
+    <span class="brand-name">FIND MY BLOWHOLE</span>
+    <span class="brand-sub">BASE STATION · MORETON ISLAND ARRAY</span>
+  </div>
+
+  <div class="header-meta">
+    <div class="meta-item">
+      <span class="meta-label">SESSION</span>
+      <span class="meta-value" id="session-timer">00:00:00</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">DETECTIONS</span>
+      <span class="meta-value" id="detection-count">—</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">STREAM</span>
+      <span class="meta-value stream-status" id="stream-status">
+        <span class="status-dot dot-warn"></span> CONNECTING
+      </span>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════════ TOAST ALERTS (bottom-right) ═══════════════════════ -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- ═══════════════════════ MAIN LAYOUT ═══════════════════════ -->
+<main class="dashboard">
+
+  <!-- ─── LEFT PANEL ─── -->
+  <aside class="panel panel-left">
+
+    <section class="panel-section">
+      <h2 class="section-title">NODE ARRAY</h2>
+      <div class="node-grid" id="node-grid">
+        <!-- populated by JS -->
+      </div>
+    </section>
+
+    <section class="panel-section">
+      <h2 class="section-title">FILTERS</h2>
+
+      <label class="filter-label">SPECIES</label>
+      <select class="filter-select" id="filter-species">
+        <option value="All">All Species</option>
+        <option value="Humpback">Humpback</option>
+        <option value="Minke">Minke</option>
+        <option value="Bryde's">Bryde's</option>
+        <option value="Unknown">Unknown</option>
+      </select>
+
+      <label class="filter-label">MIN SNR <span id="snr-display" class="filter-value">0 dB</span></label>
+      <input class="filter-range" type="range" id="filter-snr" min="0" max="30" value="0" step="1"
+             oninput="document.getElementById('snr-display').textContent = this.value + ' dB'; applyFilters()" />
+
+      <button class="btn-apply" onclick="applyFilters()">APPLY FILTERS</button>
+    </section>
+
+    <section class="panel-section">
+      <h2 class="section-title">EXPORT</h2>
+      <p class="export-note">CSV export of detection events</p>
+      <a class="btn-export" href="/api/export/csv" download>
+        ↓ EXPORT TO CSV
+      </a>
+    </section>
+
+    <section class="panel-section">
+      <h2 class="section-title">REPLAY</h2>
+      <p class="export-note">Filter and review historical events.</p>
+      <button class="btn-replay" id="btn-replay" onclick="toggleReplay()">▶ REPLAY DETECTION</button>
+    </section>
+
+  </aside>
+
+  <!-- ─── MAP PANEL ─── -->
+  <section class="panel panel-map">
+    <div class="map-header">
+      <span class="map-label">LIVE TRACK · TDOA BEARING OVERLAY</span>
+      <span class="map-coords" id="map-coords">-27.030°N, 153.400°E</span>
+    </div>
+    <div id="map"></div>
+  </section>
+
+  <!-- ─── LOG PANEL ─── -->
+  <section class="panel panel-log">
+    <div class="log-header">
+      <span class="log-label">DETECTION LOG</span>
+      <span class="log-count" id="log-count">0 events</span>
+    </div>
+    <div class="table-wrap">
+      <table class="detection-table">
+        <thead>
+          <tr>
+            <th>TIME (UTC)</th>
+            <th>SPECIES</th>
+            <th title="From array centre">BEARING</th>
+            <th title="From array centre">RANGE (CTR)</th>
+            <th>SNR</th>
+            <th>CONF</th>
+            <th>NODE</th>
+            <th>AUDIO</th>
+          </tr>
+        </thead>
+        <tbody id="detection-tbody">
+          <!-- populated by JS -->
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- ═══════════════════════ REPLAY OVERLAY ═══════════════════════ -->
+<div class="replay-overlay" id="replay-overlay" hidden>
+  <div class="replay-panel">
+    <div class="replay-header">
+      <span class="section-title">REPLAY DETECTION EVENTS</span>
+      <button class="replay-close" onclick="toggleReplay()">✕ CLOSE</button>
+    </div>
+    <div class="replay-filters">
+      <div class="replay-filter-row">
+        <label class="filter-label">SPECIES</label>
+        <select class="filter-select" id="replay-species">
+          <option value="All">All Species</option>
+          <option value="Humpback">Humpback</option>
+          <option value="Minke">Minke</option>
+          <option value="Bryde's">Bryde's</option>
+          <option value="Unknown">Unknown</option>
+        </select>
+      </div>
+      <div class="replay-filter-row">
+        <label class="filter-label">MIN SNR</label>
+        <input class="filter-select" type="number" id="replay-snr" min="0" max="30" value="0" placeholder="0" />
+        <span class="filter-label">dB</span>
+      </div>
+      <button class="btn-apply" onclick="loadReplay()">LOAD</button>
+    </div>
+    <div class="table-wrap replay-table-wrap">
+      <table class="detection-table">
+        <thead>
+          <tr>
+            <th>TIME (UTC)</th>
+            <th>SPECIES</th>
+            <th title="From array centre">BEARING</th>
+            <th title="From array centre">RANGE (CTR)</th>
+            <th>SNR</th>
+            <th>CONF</th>
+            <th>NODE</th>
+            <th>AUDIO</th>
+          </tr>
+        </thead>
+        <tbody id="replay-tbody"></tbody>
+      </table>
+    </div>
+    <div class="replay-footer">
+      <span id="replay-count" class="log-count">—</span>
+      <a class="btn-export" href="/api/export/csv" download>↓ EXPORT DETECTION EVENTS</a>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ AUDIO PLAYER ═══════════════════════ -->
+<div class="audio-bar" id="audio-bar" hidden>
+  <span class="audio-label">▶ PLAYBACK</span>
+  <span class="audio-filename" id="audio-filename"></span>
+  <audio id="audio-player" controls></audio>
+  <button class="audio-close" onclick="closeAudio()">✕</button>
+</div>
+
+<script src="/static/main.js"></script>
+<script>
+  // Pass server-side data to JS
+  const DEPLOY_LAT  = {{ deploy_lat }};
+  const DEPLOY_LON  = {{ deploy_lon }};
+  const NODE_POSITIONS = {{ node_positions | safe }};
+</script>
+</body>
+</html>
