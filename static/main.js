@@ -15,10 +15,10 @@ let map, nodeMarkers = {};
 // Per-species track layers: polyline + marker array
 const speciesLayers = {};
 const SPECIES_COLOURS = {
-  "Humpback": "#00c9a7",
-  "Minke":    "#5599ff",
-  "Bryde's":  "#c084fc",
-  "Unknown":  "#94a3b8",
+  "Humpback": "#059669",
+  "Minke":    "#2563eb",
+  "Bryde's":  "#7c3aed",
+  "Unknown":  "#64748b",
 };
 
 let sessionStart = Date.now();
@@ -49,7 +49,7 @@ function initMap() {
 
   // Array centre
   L.circleMarker([DEPLOY_LAT, DEPLOY_LON], {
-    radius: 6, color: "#0f3fa0", fillColor: "#1a6fff",
+    radius: 6, color: "#1e40af", fillColor: "#3b82f6",
     fillOpacity: 1, weight: 2,
   }).addTo(map).bindPopup("<b>Array Centre</b><br>Moreton Island");
 
@@ -68,7 +68,7 @@ function initMap() {
 }
 
 function nodeMarkerStyle(status) {
-  const c = { online: "#00c9a7", offline: "#ef4444" }[status] || "#94a3b8";
+  const c = { online: "#059669", offline: "#dc2626" }[status] || "#64748b";
   return { radius: 8, color: c, fillColor: c, fillOpacity: 0.25, weight: 2.5 };
 }
 
@@ -113,18 +113,16 @@ function addDetectionToMap(evt, skipFilterCheck = false) {
     }).addTo(map);
   }
 
-  // Detection dot — bearing/range are from array centre (TDOA output)
   const nodeShort = (evt.node_ids || []).map(n => n.replace("node-", "N")).join(", ");
   const dot = L.circleMarker([wlat, wlon], {
     radius: 5, color: colour, fillColor: colour,
     fillOpacity: 0.7, weight: 1.5,
   }).addTo(map).bindPopup(
     `<b>${evt.species_label}</b><br>` +
-    `Bearing: ${evt.bearing_deg}° from array centre<br>` +
-    `Range: ${evt.range_m} m from array centre<br>` +
-    `SNR: ${evt.snr_db} dB &nbsp;&nbsp; Conf: ${(evt.confidence * 100).toFixed(0)}%<br>` +
-    `Detected by: ${nodeShort}<br>` +
-    `<span style="color:#6a8090;font-size:11px">${fmtTime(evt.timestamp_utc)}</span>`
+    `Bearing: ${evt.bearing_deg}° &nbsp; Range: ${evt.range_m} m<br>` +
+    `SNR: ${evt.snr_db} dB &nbsp; Conf: ${(evt.confidence * 100).toFixed(0)}%<br>` +
+    `Nodes: ${nodeShort}<br>` +
+    `<span style="color:#94a3b8;font-size:11px">${fmtTime(evt.timestamp_utc)}</span>`
   );
   layer.markers.push(dot);
 }
